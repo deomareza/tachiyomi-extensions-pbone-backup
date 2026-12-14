@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -40,6 +41,9 @@ class MangaFire : ConfigurableSource, HttpSource() {
 
     override val client: OkHttpClient = network.cloudflareClient.newBuilder()
         .addInterceptor(VrfSigner().interceptor())
+        // The image CDN (mfcdn*.xyz) hotlink-protects itself:
+        // requests without a mangafire.to Referer get a 403.
+        .addInterceptor(RefererInterceptor(baseUrl))
         .rateLimit(2)
         .build()
 
@@ -345,3 +349,18 @@ private val SharedPreferences.mergeChapters: Boolean
 
 private val SharedPreferences.preferOfficial: Boolean
     get() = getBoolean(MangaFire.PREF_PREFER_OFFICIAL, true)
+
+/**
+ * Adds a Referer pointing at the site to every request that does not
+ * carry one. Required for the image CDN to serve pages.
+ */
+private class RefererInterceptor(private val referer: String) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        return if (request.header("Referer") == null) {
+            chain.proceed(request.newBuilder().header("Referer", referer).build())
+        } else {
+            chain.proceed(request)
+        }
+    }
+}

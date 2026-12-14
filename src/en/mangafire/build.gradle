@@ -6,7 +6,7 @@ ext {
     extName = 'MangaFire'
     pkgNameSuffix = 'en.mangafire'
     extClass = '.MangaFire'
-    extVersionCode = 2
+    extVersionCode = 3
 }
 
 apply from: "$rootDir/common.gradle"
