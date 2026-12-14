@@ -178,9 +178,10 @@ class MangaFire : ConfigurableSource, HttpSource() {
 
         return client.newCall(chapterListRequest(manga, 1)).asObservableSuccess()
             .flatMap { firstResponse ->
-                val meta = firstResponse.parseAs<ApiResponse<ChapterDto>>().meta
-                val lastPage = meta?.lastPage ?: 1
-                val firstChapters = chapterListItems(firstResponse, manga.url)
+                // Parse once: a response body can only be read a single time.
+                val first = firstResponse.parseAs<ApiResponse<ChapterDto>>()
+                val lastPage = first.meta?.lastPage ?: 1
+                val firstChapters = chapterListItems(first, manga.url)
                 if (lastPage <= 1) {
                     Observable.just(processChapters(firstChapters))
                 } else {
@@ -190,7 +191,8 @@ class MangaFire : ConfigurableSource, HttpSource() {
                         }
                         .toList()
                         .map { responses ->
-                            val all = firstChapters + responses.flatMap { chapterListItems(it, manga.url) }
+                            val all = firstChapters +
+                                responses.flatMap { r -> chapterListItems(r.parseAs<ApiResponse<ChapterDto>>(), manga.url) }
                             processChapters(all)
                         }
                 }
@@ -212,8 +214,8 @@ class MangaFire : ConfigurableSource, HttpSource() {
         return GET(url.toString())
     }
 
-    private fun chapterListItems(response: Response, mangaUrl: String): List<SChapter> =
-        response.parseAs<ApiResponse<ChapterDto>>().items.map { it.toSChapter(mangaUrl, langCode) }
+    private fun chapterListItems(api: ApiResponse<ChapterDto>, mangaUrl: String): List<SChapter> =
+        api.items.map { it.toSChapter(mangaUrl, langCode) }
 
     private fun processChapters(chapters: List<SChapter>): List<SChapter> {
         if (!preferences.mergeChapters) return chapters
