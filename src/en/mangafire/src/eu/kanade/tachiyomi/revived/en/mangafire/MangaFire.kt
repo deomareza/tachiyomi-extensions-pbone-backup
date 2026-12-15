@@ -222,8 +222,13 @@ class MangaFire : ConfigurableSource, HttpSource() {
         api.items.map { it.toSChapter(mangaUrl, langCode) }
 
     private fun processChapters(chapters: List<SChapter>): List<SChapter> {
-        if (!preferences.mergeChapters) return chapters
-        return chapters
+        val filtered = if (preferences.officialOnly) {
+            chapters.filter { it.scanlator == "official" }
+        } else {
+            chapters
+        }
+        if (!preferences.mergeChapters) return filtered
+        return filtered
             .sortedBy { chapter ->
                 if (preferences.preferOfficial) {
                     chapter.scanlator != "official"
@@ -319,6 +324,13 @@ class MangaFire : ConfigurableSource, HttpSource() {
                 setDefaultValue(true)
             },
         )
+        screen.addPreference(
+            SwitchPreferenceCompat(screen.context).apply {
+                key = PREF_OFFICIAL_ONLY
+                title = "Official chapters only"
+                summary = "Hide unofficial chapters entirely, even when they are the only version"
+            },
+        )
     }
 
     private fun getHid(url: String): String {
@@ -335,6 +347,7 @@ class MangaFire : ConfigurableSource, HttpSource() {
         const val PREF_SHOW_AS_VOLUMES = "mangafire_show_as_volumes"
         const val PREF_MERGE_CHAPTERS = "mangafire_merge_chapters"
         const val PREF_PREFER_OFFICIAL = "mangafire_prefer_official"
+        const val PREF_OFFICIAL_ONLY = "mangafire_official_only"
     }
 }
 
@@ -345,10 +358,13 @@ private val SharedPreferences.showAsVolumes: Boolean
     get() = getBoolean(MangaFire.PREF_SHOW_AS_VOLUMES, false)
 
 private val SharedPreferences.mergeChapters: Boolean
-    get() = getBoolean(MangaFire.PREF_MERGE_CHAPTERS, false)
+    get() = getBoolean(MangaFire.PREF_MERGE_CHAPTERS, true)
 
 private val SharedPreferences.preferOfficial: Boolean
     get() = getBoolean(MangaFire.PREF_PREFER_OFFICIAL, true)
+
+private val SharedPreferences.officialOnly: Boolean
+    get() = getBoolean(MangaFire.PREF_OFFICIAL_ONLY, false)
 
 /**
  * Adds a Referer pointing at the site to every request that does not
